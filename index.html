@@ -1,1 +1,460 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamTrack — Control de ventas</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #0b0e1a;
+    color: #e8eaf6;
+    font-family: 'Segoe UI', 'Inter', sans-serif;
+    padding: 24px 8px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .logo { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; color: #fff; }
+  .subtitle { color: #555e7a; font-size: 13px; }
+  .btn { border: none; border-radius: 8px; padding: 8px 18px; cursor: pointer; font-weight: 700; font-size: 13px; color: #fff; background: #181c2a; }
+  .btn.active { background: #6c63ff; }
+  .btn.primary { background: #6c63ff; font-weight: 800; font-size: 14px; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
+  .stats { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .stat-card { background: #181c2a; border: 1px solid #252a3a; border-radius: 14px; padding: 18px 22px; min-width: 150px; flex: 1; }
+  .stat-label { color: #7a84a0; font-size: 12px; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; }
+  .stat-value { font-size: 28px; font-weight: 800; color: #f0f2ff; }
+  .stat-sub { color: #555e7a; font-size: 12px; margin-top: 4px; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  input, select {
+    background: #0f1120; border: 1px solid #252a3a; border-radius: 8px;
+    color: #e8eaf6; padding: 8px 12px; font-size: 14px; outline: none;
+  }
+  .filters input { flex: 2; min-width: 160px; }
+  .filters select { flex: 1; min-width: 110px; }
+
+  .table-card { background: #181c2a; border: 1px solid #252a3a; border-radius: 14px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead tr { background: #12162299; color: #555e7a; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  th, td { padding: 10px 14px; text-align: left; }
+  tbody tr { border-top: 1px solid #1e2333; }
+  tbody tr:nth-child(even) { background: #13172299; }
+  .empty { padding: 40px; text-align: center; color: #555e7a; }
+
+  .plat-cell { display: flex; align-items: center; gap: 8px; }
+  .plat-icon { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; flex-shrink: 0; }
+  .badge { border-radius: 6px; padding: 2px 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; border: 1px solid; }
+  .profit { color: #4dd994; font-weight: 700; }
+  .cost { color: #f06a6a; }
+  .row-actions { display: flex; gap: 6px; }
+  .icon-btn { background: #252a3a; color: #aab; border: none; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+  .icon-btn.del { background: #2a1818; color: #f06a6a; }
+
+  .stats-list { display: flex; flex-direction: column; gap: 10px; }
+  .plat-row { background: #181c2a; border: 1px solid #252a3a; border-radius: 12px; padding: 14px 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .plat-row .bar-bg { width: 100%; height: 6px; background: #252a3a; border-radius: 3px; margin-top: 4px; }
+  .plat-row .bar-fill { height: 6px; border-radius: 3px; transition: width .5s; }
+
+  .modal-overlay { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: #181c2a; border: 1px solid #252a3a; border-radius: 16px; padding: 28px; width: 100%; max-width: 440px; box-shadow: 0 8px 48px #0008; }
+  .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 20px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid .full { grid-column: 1/-1; }
+  label.field-label { color: #7a84a0; font-size: 12px; margin-bottom: 4px; display: block; letter-spacing: 0.5px; }
+  .form-grid input, .form-grid select { width: 100%; }
+  .profit-preview { margin-top: 14px; padding: 10px 14px; background: #0f1120; border-radius: 8px; color: #4dd994; font-weight: 700; font-size: 14px; display: none; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-actions .btn { flex: 1; padding: 10px 0; }
+  .modal-actions .btn.primary { flex: 2; font-size: 15px; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div>
+      <div class="logo">📺 StreamTrack</div>
+      <div class="subtitle">Control de ventas y ganancias</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn active" id="viewListBtn" onclick="setView('list')">Ventas</button>
+      <button class="btn" id="viewStatsBtn" onclick="setView('stats')">Resumen</button>
+      <button class="btn primary" onclick="openNew()">+ Nueva venta</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Ingresos totales</div>
+      <div class="stat-value" id="statRevenue">$0</div>
+      <div class="stat-sub">Suma de todas las ventas</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Costo total</div>
+      <div class="stat-value" id="statCost" style="color:#f06a6a">$0</div>
+      <div class="stat-sub">Lo que pagas por las cuentas</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Ganancia neta</div>
+      <div class="stat-value" id="statProfit" style="color:#4dd994">$0</div>
+      <div class="stat-sub" id="statMargin">Margen: 0%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Cuentas activas</div>
+      <div class="stat-value" id="statActive" style="color:#6c63ff">0</div>
+      <div class="stat-sub" id="statTotal">de 0 total</div>
+    </div>
+  </div>
+
+  <div id="listView">
+    <div class="filters">
+      <input id="searchInput" placeholder="🔍 Buscar cliente o plataforma…" oninput="render()">
+      <select id="filterPlatform" onchange="render()">
+        <option value="Todas">Todas las plataformas</option>
+      </select>
+      <select id="filterStatus" onchange="render()">
+        <option value="Todas">Todos los estados</option>
+        <option>Activa</option>
+        <option>Vencida</option>
+        <option>Pendiente pago</option>
+      </select>
+    </div>
+
+    <div class="table-card">
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Plataforma</th><th>Cliente</th><th>Plan</th><th>Venta</th><th>Costo</th><th>Ganancia</th><th>Vence</th><th>Estado</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        <div class="empty hidden" id="emptyMsg">No hay ventas que coincidan. ¡Agrega tu primera venta!</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statsView" class="hidden">
+    <div style="font-size:16px;font-weight:800;margin-bottom:14px;color:#c8cadf;">Rendimiento por plataforma</div>
+    <div class="stats-list" id="platformStatsList"></div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Nueva venta</div>
+    <div class="form-grid">
+      <div class="full">
+        <label class="field-label">PLATAFORMA</label>
+        <select id="fPlatform"></select>
+      </div>
+      <div class="full">
+        <label class="field-label">CLIENTE</label>
+        <input id="fClient" placeholder="Nombre del cliente">
+      </div>
+      <div>
+        <label class="field-label">PLAN</label>
+        <select id="fPlan">
+          <option>Completo</option><option>Pantalla</option><option>Perfil</option><option>Duo</option><option>Familiar</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">ESTADO</label>
+        <select id="fStatus">
+          <option>Activa</option><option>Vencida</option><option>Pendiente pago</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">PRECIO DE VENTA ($)</label>
+        <input type="number" id="fSalePrice" placeholder="0" oninput="updateProfitPreview()">
+      </div>
+      <div>
+        <label class="field-label">COSTO ($)</label>
+        <input type="number" id="fCost" placeholder="0" oninput="updateProfitPreview()">
+      </div>
+      <div>
+        <label class="field-label">FECHA DE VENTA</label>
+        <input type="date" id="fSaleDate">
+      </div>
+      <div>
+        <label class="field-label">FECHA DE VENCIMIENTO</label>
+        <input type="date" id="fExpiryDate">
+      </div>
+      <div class="full">
+        <label class="field-label">NOTAS</label>
+        <input id="fNotes" placeholder="Observaciones opcionales">
+      </div>
+    </div>
+    <div class="profit-preview" id="profitPreview"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" id="saveBtn" onclick="saveForm()">Agregar venta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PLATFORMS = ["Netflix", "Disney+", "HBO Max", "Spotify", "Amazon Prime", "Apple TV+", "Crunchyroll", "Otro"];
+const PLATFORM_COLORS = {
+  "Netflix": "#E50914", "Disney+": "#113CCF", "HBO Max": "#6B2FD6", "Spotify": "#1DB954",
+  "Amazon Prime": "#00A8E1", "Apple TV+": "#555555", "Crunchyroll": "#F47521", "Otro": "#888888"
+};
+const PLATFORM_ICONS = {
+  "Netflix": "N", "Disney+": "D+", "HBO Max": "HBO", "Spotify": "♫",
+  "Amazon Prime": "A", "Apple TV+": "", "Crunchyroll": "CR", "Otro": "●"
+};
+
+let sales = [];
+let editId = null;
+let currentView = 'list';
+
+function loadSales() {
+  try {
+    const saved = localStorage.getItem('streamtrack_sales');
+    if (saved) { sales = JSON.parse(saved); return; }
+  } catch (e) {}
+  sales = [
+    { id: 1, platform: "Netflix", client: "María López", plan: "Familiar", salePrice: 120, cost: 60, saleDate: "2026-06-01", expiryDate: "2026-07-01", status: "Activa", notes: "" },
+    { id: 2, platform: "Spotify", client: "Carlos Ruiz", plan: "Duo", salePrice: 80, cost: 40, saleDate: "2026-06-10", expiryDate: "2026-07-10", status: "Activa", notes: "Renovación automática" },
+    { id: 3, platform: "Disney+", client: "Ana Torres", plan: "Completo", salePrice: 90, cost: 50, saleDate: "2026-05-15", expiryDate: "2026-06-15", status: "Vencida", notes: "" }
+  ];
+}
+
+function persist() {
+  try { localStorage.setItem('streamtrack_sales', JSON.stringify(sales)); } catch (e) {}
+}
+
+function initSelects() {
+  const fPlatform = document.getElementById('fPlatform');
+  const filterPlatform = document.getElementById('filterPlatform');
+  PLATFORMS.forEach(p => {
+    fPlatform.innerHTML += `<option>${p}</option>`;
+    filterPlatform.innerHTML += `<option>${p}</option>`;
+  });
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('listView').classList.toggle('hidden', v !== 'list');
+  document.getElementById('statsView').classList.toggle('hidden', v !== 'stats');
+  document.getElementById('viewListBtn').classList.toggle('active', v === 'list');
+  document.getElementById('viewStatsBtn').classList.toggle('active', v === 'stats');
+  render();
+}
+
+function badgeColor(status) {
+  return status === "Activa" ? "#4dd994" : status === "Vencida" ? "#f06a6a" : "#f0b84a";
+}
+
+function render() {
+  // Stats
+  const totalRevenue = sales.reduce((a, s) => a + Number(s.salePrice), 0);
+  const totalCost = sales.reduce((a, s) => a + Number(s.cost), 0);
+  const totalProfit = totalRevenue - totalCost;
+  const active = sales.filter(s => s.status === "Activa").length;
+
+  document.getElementById('statRevenue').textContent = `$${totalRevenue.toLocaleString()}`;
+  document.getElementById('statCost').textContent = `$${totalCost.toLocaleString()}`;
+  document.getElementById('statProfit').textContent = `$${totalProfit.toLocaleString()}`;
+  document.getElementById('statMargin').textContent = `Margen: ${totalRevenue ? Math.round(totalProfit / totalRevenue * 100) : 0}%`;
+  document.getElementById('statActive').textContent = active;
+  document.getElementById('statTotal').textContent = `de ${sales.length} total`;
+
+  if (currentView === 'list') renderTable();
+  else renderStats(totalProfit);
+}
+
+function renderTable() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const filterPlatform = document.getElementById('filterPlatform').value;
+  const filterStatus = document.getElementById('filterStatus').value;
+
+  const filtered = sales.filter(s =>
+    (filterPlatform === "Todas" || s.platform === filterPlatform) &&
+    (filterStatus === "Todas" || s.status === filterStatus) &&
+    (s.client.toLowerCase().includes(search) || s.platform.toLowerCase().includes(search))
+  );
+
+  const tbody = document.getElementById('tableBody');
+  const emptyMsg = document.getElementById('emptyMsg');
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    emptyMsg.classList.remove('hidden');
+    return;
+  }
+  emptyMsg.classList.add('hidden');
+
+  tbody.innerHTML = filtered.map((s, i) => {
+    const profit = s.salePrice - s.cost;
+    const sc = badgeColor(s.status);
+    const pc = PLATFORM_COLORS[s.platform] || "#888";
+    return `<tr style="background:${i % 2 === 0 ? 'transparent' : '#13172299'}">
+      <td><div class="plat-cell">
+        <span class="plat-icon" style="background:${pc}22;color:${pc}">${PLATFORM_ICONS[s.platform] || '●'}</span>
+        <span style="font-weight:600">${escapeHtml(s.platform)}</span>
+      </div></td>
+      <td style="color:#c8cadf">${escapeHtml(s.client)}</td>
+      <td style="color:#7a84a0">${escapeHtml(s.plan)}</td>
+      <td style="font-weight:700">$${s.salePrice}</td>
+      <td class="cost">$${s.cost}</td>
+      <td class="profit">+$${profit}</td>
+      <td style="color:#555e7a;font-size:12px">${s.expiryDate || "—"}</td>
+      <td><span class="badge" style="color:${sc};border-color:${sc}44;background:${sc}22">${s.status}</span></td>
+      <td><div class="row-actions">
+        <button class="icon-btn" onclick="openEdit(${s.id})">✏️</button>
+        <button class="icon-btn del" onclick="deleteSale(${s.id})">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderStats(totalProfit) {
+  const map = {};
+  sales.forEach(s => {
+    if (!map[s.platform]) map[s.platform] = { count: 0, revenue: 0, profit: 0 };
+    map[s.platform].count++;
+    map[s.platform].revenue += Number(s.salePrice);
+    map[s.platform].profit += Number(s.salePrice) - Number(s.cost);
+  });
+  const sorted = Object.entries(map).sort((a, b) => b[1].profit - a[1].profit);
+  const list = document.getElementById('platformStatsList');
+
+  if (sorted.length === 0) {
+    list.innerHTML = '<div class="empty">Aún no hay ventas registradas.</div>';
+    return;
+  }
+
+  list.innerHTML = sorted.map(([platform, data]) => {
+    const pc = PLATFORM_COLORS[platform] || "#888";
+    const pct = totalProfit ? Math.max(0, Math.round(data.profit / totalProfit * 100)) : 0;
+    return `<div class="plat-row">
+      <div class="plat-icon" style="width:36px;height:36px;background:${pc}22;color:${pc};font-size:12px;border-radius:8px">${PLATFORM_ICONS[platform] || '●'}</div>
+      <div style="flex:1;min-width:100px">
+        <div style="font-weight:700;font-size:15px">${escapeHtml(platform)}</div>
+        <div style="color:#555e7a;font-size:12px">${data.count} venta${data.count !== 1 ? 's' : ''}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="profit" style="font-weight:800">+$${data.profit.toLocaleString()}</div>
+        <div style="color:#555e7a;font-size:12px">Ingreso: $${data.revenue.toLocaleString()}</div>
+      </div>
+      <div class="bar-bg" style="width:100%">
+        <div class="bar-fill" style="background:${pc};width:${pct}%"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function openNew() {
+  editId = null;
+  document.getElementById('modalTitle').textContent = 'Nueva venta';
+  document.getElementById('saveBtn').textContent = 'Agregar venta';
+  document.getElementById('fPlatform').value = 'Netflix';
+  document.getElementById('fClient').value = '';
+  document.getElementById('fPlan').value = 'Completo';
+  document.getElementById('fStatus').value = 'Activa';
+  document.getElementById('fSalePrice').value = '';
+  document.getElementById('fCost').value = '';
+  document.getElementById('fSaleDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('fExpiryDate').value = '';
+  document.getElementById('fNotes').value = '';
+  document.getElementById('profitPreview').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function openEdit(id) {
+  const s = sales.find(x => x.id === id);
+  if (!s) return;
+  editId = id;
+  document.getElementById('modalTitle').textContent = 'Editar venta';
+  document.getElementById('saveBtn').textContent = 'Guardar cambios';
+  document.getElementById('fPlatform').value = s.platform;
+  document.getElementById('fClient').value = s.client;
+  document.getElementById('fPlan').value = s.plan;
+  document.getElementById('fStatus').value = s.status;
+  document.getElementById('fSalePrice').value = s.salePrice;
+  document.getElementById('fCost').value = s.cost;
+  document.getElementById('fSaleDate').value = s.saleDate;
+  document.getElementById('fExpiryDate').value = s.expiryDate;
+  document.getElementById('fNotes').value = s.notes || '';
+  updateProfitPreview();
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+
+function updateProfitPreview() {
+  const sp = Number(document.getElementById('fSalePrice').value);
+  const c = Number(document.getElementById('fCost').value);
+  const preview = document.getElementById('profitPreview');
+  if (document.getElementById('fSalePrice').value && document.getElementById('fCost').value) {
+    const profit = sp - c;
+    const margin = sp ? Math.round(profit / sp * 100) : 0;
+    preview.textContent = `Ganancia estimada: $${profit.toLocaleString()} (${margin}% margen)`;
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+function saveForm() {
+  const client = document.getElementById('fClient').value.trim();
+  const salePrice = document.getElementById('fSalePrice').value;
+  const cost = document.getElementById('fCost').value;
+  if (!client || !salePrice || !cost) {
+    alert('Por favor completa cliente, precio de venta y costo.');
+    return;
+  }
+  const data = {
+    platform: document.getElementById('fPlatform').value,
+    client,
+    plan: document.getElementById('fPlan').value,
+    salePrice: Number(salePrice),
+    cost: Number(cost),
+    saleDate: document.getElementById('fSaleDate').value,
+    expiryDate: document.getElementById('fExpiryDate').value,
+    status: document.getElementById('fStatus').value,
+    notes: document.getElementById('fNotes').value
+  };
+
+  if (editId) {
+    sales = sales.map(s => s.id === editId ? { ...data, id: editId } : s);
+  } else {
+    sales.push({ ...data, id: Date.now() });
+  }
+  persist();
+  closeModal();
+  render();
+}
+
+function deleteSale(id) {
+  if (!confirm('¿Eliminar esta venta?')) return;
+  sales = sales.filter(s => s.id !== id);
+  persist();
+  render();
+}
+
+// Init
+loadSales();
+initSelects();
+render();
+</script>
+</body>
+</html>
